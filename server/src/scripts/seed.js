@@ -1,0 +1,4 @@
+require('dotenv').config();
+const bcrypt=require('bcryptjs');
+const {sequelize,User}=require('../models');
+(async()=>{try{await sequelize.authenticate();const email=process.env.SEED_ADMIN_EMAIL||'admin@wollowater.local';const password=process.env.SEED_ADMIN_PASSWORD;if(!password||password.length<12)throw new Error('Set SEED_ADMIN_PASSWORD to a unique value of at least 12 characters in server/.env before seeding.');const [admin,created]=await User.findOrCreate({where:{email},defaults:{fullName:'System Administrator',email,role:'ADMIN',active:true,approvalStatus:'APPROVED',approvedAt:new Date(),passwordHash:await bcrypt.hash(password,12)}});if(!created)console.log(`Admin already exists: ${email}`);else console.log(`Created admin account: ${email}`);console.log('Admin seed is ready. Add communities and operational records through the admin pages.');}catch(e){console.error(e.message);process.exitCode=1;}finally{await sequelize.close();}})();

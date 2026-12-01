@@ -1,0 +1,35 @@
+# Environment secrets
+.env
+.env.*
+!.env.example
+server/.env
+server/.env.*
+!server/.env.example
+
+# Dependencies
+node_modules/
+
+# Logs
+*.log
+logs/
+
+# Generated files
+coverage/
+dist/
+build/
+.snapshots/
+
+# Backup files (keep the cron documentation, exclude actual dumps/snapshots)
+server/backups/*
+!server/backups/README.cron
+
+# Secure uploads (private, not publicly served)
+server/uploads/
+
+# IDE
+.vscode/
+.idea/
+
+# Operating system
+.DS_Store
+Thumbs.db

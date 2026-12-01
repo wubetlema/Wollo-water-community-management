@@ -1,0 +1,13 @@
+# Wollo Water Database Backups
+#
+# Add this crontab entry to run a daily backup at 02:00 server time:
+#
+#   0 2 * * * /usr/bin/node /path/to/wollo-water/server/src/scripts/backup.js >> /var/log/wollo-water/backup.log 2>&1
+#
+# Environment variables (read from .env or system environment):
+#   DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD   — MySQL connection
+#   BACKUP_DIR                                         — backup output directory (default: server/backups/)
+#   BACKUP_RETENTION                                   — number of backups to keep (default: 7)
+#
+# Manual run:
+#   npm run db:backup

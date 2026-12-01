@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f5f8f6" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/wollo-icon.svg" type="image/svg+xml" />
+  <title>Wollo Water · Community water management</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;500;600;700&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    body.auth-required {
+      background: radial-gradient(circle at 15% 20%, #e5f2eb 0, #f6f8f6 38%, #f5f8f6 100%)
+    }
+
+    body.auth-required .sidebar,
+    body.auth-required .topbar,
+    body.auth-required .footer {
+      display: none
+    }
+
+    body.auth-required .content {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px
+    }
+
+    .auth-card {
+      width: min(420px, 100%);
+      background: #fff;
+      border: 1px solid #e8eeea;
+      border-radius: 16px;
+      padding: 34px;
+      box-shadow: 0 20px 60px #143a2912
+    }
+
+    .auth-brand {
+      padding: 0 0 30px
+    }
+
+    .auth-card h1 {
+      font-size: 25px;
+      letter-spacing: -.8px;
+      margin: 0 0 8px
+    }
+
+    .auth-copy {
+      font-size: 12px;
+      line-height: 1.55;
+      color: #82908a;
+      margin: 0 0 21px
+    }
+
+    .auth-form {
+      display: grid;
+      gap: 14px
+    }
+
+    .auth-form label {
+      display: grid;
+      gap: 6px;
+      font-size: 10px;
+      font-weight: 600;
+      color: #53665d
+    }
+
+    .auth-form input,
+    .auth-form select {
+      border: 1px solid #e5ebe7;
+      border-radius: 7px;
+      padding: 11px;
+      font: inherit;
+      font-size: 12px;
+      color: #354a40;
+      background: #fff;
+      outline: none
+    }
+
+    .auth-form input:focus,
+    .auth-form select:focus {
+      border-color: #70a58d;
+      box-shadow: 0 0 0 3px #e8f4ed
+    }
+
+    .auth-submit {
+      width: 100%;
+      justify-content: center;
+      padding: 11px;
+      margin-top: 4px
+    }
+
+    .auth-links {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 17px
+    }
+
+    .auth-link {
+      border: 0;
+      background: none;
+      padding: 0;
+      color: #347c62;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer
+    }
+
+    .auth-link:hover {
+      text-decoration: underline
+    }
+
+    .level-list {
+      display: grid;
+      gap: 13px;
+      padding: 13px 0
+    }
+
+    .level-item {
+      display: grid;
+      grid-template-columns: minmax(100px, 1fr) 2fr 38px;
+      align-items: center;
+      gap: 10px;
+      font-size: 10px;
+      color: #66766e
+    }
+
+    .level-item b {
+      text-align: right;
+      color: #355145
+    }
+
+    .level-track {
+      height: 8px;
+      border-radius: 8px;
+      background: #eef3ef;
+      overflow: hidden
+    }
+
+    .level-track i {
+      height: 100%;
+      display: block;
+      border-radius: 8px;
+      background: #4a9874
+    }
+
+    .table-description {
+      display: block;
+      white-space: normal;
+      max-width: 360px;
+      margin-top: 4px;
+      font-size: 9px;
+      color: #909c96
+    }
+
+    .auth-card .eyebrow {
+      margin-bottom: 8px
+    }
+
+    .load-card {
+      text-align: center
+    }
+
+    .loading-spinner {
+      width: 34px;
+      height: 34px;
+      margin: 0 auto 16px;
+      border: 3px solid #e5eee8;
+      border-top-color: #26785f;
+      border-radius: 50%;
+      animation: spin .8s linear infinite
+    }
+
+    .load-message {
+      font-size: 12px;
+      color: #74827b;
+      margin: 0
+    }
+
+    .load-error-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      margin: 0 auto 14px;
+      background: #fff0ef;
+      color: #c65c58;
+      font-weight: 700
+    }
+
+    .reject-link {
+      margin-left: 10px;
+      color: #b85e57
+    }
+
+    .table-description {
+      display: block;
+      white-space: normal;
+      max-width: 360px;
+      margin-top: 4px;
+      font-size: 9px;
+      color: #909c96
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg)
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Skip link: allows keyboard users to bypass the sidebar navigation -->
+  <a class="skip-link" href="#content">Skip to main content</a>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#dashboard"><span class="brand-mark">≈</span><span><b>Wollo Water</b><small>COMMUNITY
+            MANAGEMENT</small></span></a>
+      <div class="workspace-label">WORKSPACE</div>
+      <nav class="nav-list" aria-label="Main navigation">
+        <button class="nav-item active" data-page="dashboard"><span class="nav-icon">◫</span><span data-en="Overview"
+            data-am="ማጠቃለያ">Overview</span></button>
+        <button class="nav-item" data-page="analytics"><span class="nav-icon">▥</span><span
+            data-en="Reports & analytics" data-am="ሪፖርቶች እና ትንታኔ">Reports &
+            analytics</span></button>
+        <button class="nav-item" data-page="approvals"><span class="nav-icon">✓</span><span data-en="Account approvals"
+            data-am="የመለያ ማጽደቆች">Account
+            approvals</span></button>
+        <button class="nav-item" data-page="water-points"><span class="nav-icon">◉</span><span data-en="Water points"
+            data-am="የውሃ ነጥቦች">Water points</span><span class="nav-count" id="pointNavCount">0</span></button>
+        <button class="nav-item" data-page="map"><span class="nav-icon">⌖</span><span data-en="Water map"
+            data-am="የውሃ ካርታ">Water map</span></button>
+        <button class="nav-item" data-page="forecast"><span class="nav-icon">⌁</span><span data-en="Water outlook"
+            data-am="የውሃ ትንበያ">Water outlook</span></button>
+        <button class="nav-item" data-page="schedule"><span class="nav-icon">▦</span><span
+            data-en="Distribution schedule" data-am="የስርጭት መርሃ ግብር">Distribution schedule</span></button>
+        <button class="nav-item" data-page="reports"><span class="nav-icon">⚑</span><span data-en="Community reports"
+            data-am="የማህበረሰብ ሪፖርቶች">Community reports</span><span class="nav-count alert"
+            id="reportNavCount">0</span></button>
+        <button class="nav-item" data-page="maintenance"><span class="nav-icon">⌁</span><span data-en="Maintenance"
+            data-am="ጥገና">Maintenance</span><span class="nav-count" id="maintNavCount">0</span></button>
+        <button class="nav-item" data-page="announcements"><span class="nav-icon">◌</span><span data-en="Announcements"
+            data-am="ማስታወቂያዎች">Announcements</span></button>
+        <button class="nav-item" data-page="feedback"><span class="nav-icon">⚑</span><span data-en="Community feedback"
+            data-am="የማህበረሰብ ግብረመልስ">Community feedback</span></button>
+        <button class="nav-item" data-page="households"><span class="nav-icon">🏠</span><span data-en="Households"
+            data-am="ቤተሰቦች">Households</span></button>
+        <button class="nav-item" data-page="backup"><span class="nav-icon">💾</span><span data-en="Backup status"
+            data-am="የዝርዝር ሁኔታ">Backup status</span></button>
+        <button class="nav-item" data-page="water-quality-trends"><span class="nav-icon">📊</span><span
+            data-en="Water quality trends" data-am="የውሃ ጥራት አዝማሚያ">Water quality trends</span></button>
+        <button class="nav-item" data-page="technician-performance"><span class="nav-icon">📈</span><span
+            data-en="Technician performance" data-am="የቴክኒሻን አፈጻጸም">Technician performance</span></button>
+        <button class="nav-item" data-page="sensors"><span class="nav-icon">📡</span><span data-en="IoT sensors"
+            data-am="የIoT መዳሰሻዎች">IoT sensors</span></button>
+        <button class="nav-item" data-page="lab-reports"><span class="nav-icon">🧪</span><span data-en="Lab reports"
+            data-am="የแลብ ሪፖርቶች">Lab reports</span></button>
+        <button class="nav-item" data-page="tankers"><span class="nav-icon">🚛</span><span data-en="Water tankers"
+            data-am="የውሃ ታንከሮች">Water tankers</span></button>
+        <button class="nav-item" data-page="settings"><span class="nav-icon">⚙</span><span
+            data-en="Settings & governance" data-am="ቅንብሮች እና አስተዳደር">Settings & governance</span></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="help-card"><span class="help-icon">✳</span><b>Need a hand?</b>
+          <p>Find tips for managing your community water.</p><button id="helpBtn">Visit help centre
+            <span>↗</span></button>
+        </div>
+        <div class="user-mini">
+          <div class="avatar" id="userAvatar">WW</div>
+          <div><b id="userName">Loading…</b><small id="userRole">Account</small></div><button class="dots"
+            id="logoutBtn" aria-label="Sign out" title="Sign out">↪</button>
+        </div>
+      </div>
+    </aside>
+    <main class="main-area">
+      <header class="topbar"><button class="mobile-menu" id="mobileMenu" aria-label="Open navigation"
+          aria-expanded="false">☰</button>
+        <div class="crumb"><span>Wollo Water</span><span class="crumb-slash">/</span><b id="breadcrumb">Overview</b>
+        </div>
+        <div class="top-actions"><span class="request-status" id="requestStatus" role="status" aria-live="polite"
+            hidden><i aria-hidden="true"></i><span>Working…</span></span>
+          <div class="community-select"><span class="green-dot" aria-hidden="true"></span><span
+              id="communityName">Community</span><span class="chevron" aria-hidden="true">⌄</span></div><button
+            class="language-btn" id="languageToggle" aria-label="Change language">አማ</button><button
+            class="icon-button notification-button" id="notificationsBtn" aria-label="Notifications">♧<i
+              aria-hidden="true"></i></button><button class="avatar top-avatar" id="profileBtn" title="Edit profile"
+            aria-label="Edit profile">WW</button>
+        </div>
+      </header>
+      <div class="content" id="content" role="main" tabindex="-1"></div>
+      <footer class="footer"><span>Wollo Water <span class="footer-dot">•</span> Supporting resilient rural
+          communities</span><span><button class="text-link" id="offlineQueueBtn" hidden>Offline queue</button> <span
+            id="syncLabel" role="status" aria-live="polite">Loading community records… <span class="sync-dot"
+              aria-hidden="true"></span></span></span></footer>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+  <div class="modal-backdrop" id="modalBackdrop" aria-hidden="true">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalEyebrow"
+      tabindex="-1">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow" id="modalEyebrow">NEW RECORD</p>
+          <h2 id="modalTitle">Add water point</h2>
+        </div><button type="button" class="close-modal" id="closeModal" aria-label="Close">×</button>
+      </div>
+      <form id="modalForm">
+        <div id="modalFields" class="modal-fields"></div>
+        <div class="modal-actions"><button type="button" class="button secondary"
+            id="cancelModal">Cancel</button><button type="submit" class="button primary" id="submitModal">Save record
+            <span aria-hidden="true">→</span></button></div>
+      </form>
+    </section>
+  </div>
+  <script src="js/offline.js"></script>
+  <script src="js/dom-utils.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/gis.js"></script>
+  <script src="js/forecast.js"></script>
+  <script src="js/inventory.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/translations.js"></script>
+  <script src="js/validation.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/dashboard.js"></script>
+  <script src="js/water-points.js"></script>
+  <script src="js/schedules.js"></script>
+  <script src="js/reports.js"></script>
+  <script src="js/maintenance.js"></script>
+  <script src="js/announcements.js"></script>
+  <script src="js/inspections.js"></script>
+  <script src="js/notifications.js"></script>
+  <script src="js/feedback.js"></script>
+  <script src="js/households.js"></script>
+  <script src="js/backup.js"></script>
+  <script src="js/audit-dashboard.js"></script>
+  <script src="js/water-quality-trends.js"></script>
+  <script src="js/technician-performance.js"></script>
+  <script src="js/help.js"></script>
+  <!-- QR code library — self-hosted to remove the CDN dependency and work offline. -->
+  <script src="js/qrcode.min.js"></script>
+  <script src="js/modules.js"></script>
+  <script src="js/admin.js"></script>
+  <script src="js/admin-settings.js"></script>
+  <script src="js/utilities.js"></script>
+  <script src="js/app-state.js"></script>
+  <script src="js/app-nav.js"></script>
+  <script src="app.js"></script>
+</body>
+
+</html>

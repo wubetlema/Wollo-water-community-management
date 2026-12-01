@@ -1,0 +1,43 @@
+{
+  "name": "wollo-water-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "REST API for the Wollo Water community water management system",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "db:migrate": "node src/scripts/migrate.js",
+    "test": "node --test test/csrf.test.js test/offline-idempotency.test.js test/reset-token.test.js",
+    "test:migrations": "node src/scripts/test-migrations.js",
+    "test:security": "node src/scripts/test-community-isolation.js",
+    "test:csrf": "node src/scripts/test-csrf.js",
+    "test:concurrency": "node src/scripts/test-concurrency.js",
+    "db:retention": "node src/scripts/prune-data.js",
+    "db:sync": "npm run db:migrate",
+    "db:seed": "node src/scripts/seed.js",
+    "admin:password": "node src/scripts/change-admin-password.js",
+    "db:backup": "node src/scripts/backup.js",
+    "db:restore": "node src/scripts/restore.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-validator": "^7.2.1",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "mysql2": "^3.12.0",
+    "pdfkit": "^0.21.0",
+    "sequelize": "^6.37.5"
+  },
+  "overrides": {
+    "sequelize": {
+      "uuid": "11.1.1"
+    }
+  },
+  "engines": {
+    "node": ">=18.11"
+  }
+}

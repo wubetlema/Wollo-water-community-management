@@ -1,0 +1,14 @@
+{
+  "name": "Wollo Water Community Management",
+  "short_name": "Wollo Water",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f8f6",
+  "theme_color": "#f5f8f6",
+  "description": "Community water resource management for rural communities.",
+  "icons": [
+    { "src": "/wollo-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/wollo-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/wollo-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
