@@ -7,7 +7,11 @@ function authPage() {
   }
   if (authMode === 'registration-status') {
     const rejected = registrationStatus === 'REJECTED';
-    return `<section class="auth-card">${branding}<p class="eyebrow">REGISTRATION STATUS</p><h1>${rejected ? 'Registration not approved' : 'Approval required'}</h1><p class="auth-copy">${esc(registrationNotice || 'Your registration is awaiting review. Community records stay private until your account is approved.')}</p>${registrationRejectionReason ? `<p class="auth-copy reject-link">Reason: ${esc(registrationRejectionReason)}</p>` : ''}${!registrationEmailVerified && !rejected ? `<p class="auth-copy">Verify your email before approval. Check your inbox for the verification link.</p><button class="auth-link" id="resendVerification">Resend verification email</button>` : ''}<form id="registrationStatusForm" class="auth-form"><label>Email<input name="email" type="email" required autocomplete="email" value="${esc(registrationCredentials?.email || '')}" readonly></label><label>Password<input name="password" type="password" required autocomplete="current-password" placeholder="Enter your password to check status"></label><button class="button primary auth-submit" type="submit">Check approval status <span>→</span></button></form>${rejected ? '<button class="auth-link" id="resubmitRegistration">Resubmit registration</button>' : ''}<button class="auth-link" id="backToLogin">Back to sign in</button></section>`;
+    const statusBanner = registrationStatus === 'APPROVED' ? 'Approved'
+      : registrationStatus === 'REJECTED' ? 'Not approved'
+        : registrationStatus === 'PENDING' ? (registrationEmailVerified ? 'Pending approval' : 'Pending — email not verified')
+          : 'Check your registration status';
+    return `<section class="auth-card">${branding}<p class="eyebrow">REGISTRATION STATUS</p><h1>${rejected ? 'Registration not approved' : esc(statusBanner)}</h1><p class="auth-copy">${esc(registrationNotice || 'Enter your registered email and password to check the status of your community account.')}</p>${registrationRejectionReason ? `<p class="auth-copy reject-link">Reason: ${esc(registrationRejectionReason)}</p>` : ''}${registrationStatus === 'PENDING' && !registrationEmailVerified ? `<p class="auth-copy">Verify your email before approval. Check your inbox for the verification link, or request a new one below.</p>` : ''}<form id="registrationStatusForm" class="auth-form"><label>Email<input name="email" type="email" required autocomplete="email" placeholder="Enter your registered email" value="${esc(registrationCredentials?.email || '')}"></label><label>Password<input name="password" type="password" required autocomplete="current-password" placeholder="Enter your password to check status"></label><button class="button primary auth-submit" type="submit">Check registration status <span>→</span></button></form>${registrationStatus === 'PENDING' && !registrationEmailVerified ? '<button class="auth-link" id="resendVerification">Resend verification email</button>' : ''}${rejected ? '<button class="auth-link" id="resubmitRegistration">Resubmit registration</button>' : ''}<button class="auth-link" id="backToLogin">Back to sign in</button></section>`;
   }
   if (authMode === 'admin-recovery') {
     return `<section class="auth-card">${branding}<p class="eyebrow">ADMINISTRATOR RECOVERY</p><h1>Recover administrator access</h1><p class="auth-copy">Use one of your stored recovery codes to regain access. Each code works once. If you have lost all codes, another administrator must reset your account.</p><form id="adminRecoveryForm" class="auth-form"><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Recovery code<input name="recoveryCode" required autocomplete="one-time-code" placeholder="XXXXX-XXXXX"></label><label>New password (12+ characters)<input name="newPassword" type="password" required minlength="12" autocomplete="new-password"></label><button class="button primary auth-submit" type="submit">Recover account <span>→</span></button></form><button class="auth-link" id="backToLogin">Back to sign in</button></section>`;
@@ -18,7 +22,7 @@ function authPage() {
   if (authMode === 'reset-confirm') {
     return `<section class="auth-card">${branding}<p class="eyebrow">ACCOUNT RECOVERY</p><h1>Choose a new password</h1><p class="auth-copy">Enter the one-time token from your reset email. It expires after 30 minutes.</p><form id="resetConfirmForm" class="auth-form"><label>Reset token<input name="token" value="${esc(resetTokenForDev)}" required minlength="64" maxlength="64" autocomplete="one-time-code"></label><label>New password (12+ characters)<input name="newPassword" type="password" required minlength="12" autocomplete="new-password"></label><button class="button primary auth-submit" type="submit">Update password <span>→</span></button></form><button class="auth-link" id="backToLogin">Back to sign in</button></section>`;
   }
-  return `<section class="auth-card">${branding}<p class="eyebrow">WELCOME BACK</p><h1>Sign in to Wollo Water</h1><p class="auth-copy">Manage community water resources and service updates.</p><form id="loginForm" class="auth-form"><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><button class="button primary auth-submit" type="submit">Sign in <span>→</span></button></form><div class="auth-links"><button class="auth-link" id="forgotPassword">Forgot password?</button><button class="auth-link" id="showRegister">Create community account</button><button class="auth-link" id="showAdminRecovery">Administrator recovery</button></div></section>`;
+  return `<section class="auth-card">${branding}<p class="eyebrow">WELCOME BACK</p><h1>Sign in to Wollo Water</h1><p class="auth-copy">Manage community water resources and service updates.</p><form id="loginForm" class="auth-form"><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><button class="button primary auth-submit" type="submit">Sign in <span>→</span></button></form><div class="auth-links"><button class="auth-link" id="forgotPassword">Forgot password?</button><button class="auth-link" id="showRegister">Create community account</button></div><div class="auth-links"><button class="auth-link" id="checkRegistrationStatus">Check registration status</button><button class="auth-link" id="showAdminRecovery">Administrator recovery</button></div></section>`;
 }
 
 function bindAuthEvents() {
@@ -38,16 +42,20 @@ function bindAuthEvents() {
       // The status check form will prompt for the password directly.
       registrationCredentials = { email: body.email };
       registrationNotice = response.message;
+      registrationStatus = 'PENDING';
+      registrationEmailVerified = false;
+      registrationRejectionReason = '';
       authMode = 'registration-status';
       render();
     } catch (error) { toast(error.message); }
   });
   document.getElementById('registrationStatusForm')?.addEventListener('submit', async e => {
     e.preventDefault();
-    if (!registrationCredentials) { toast('Enter your email to check status.'); return; }
     const body = Object.fromEntries(new FormData(e.currentTarget).entries());
+    if (!body.email || !body.email.trim()) { toast('Enter your registered email to check status.'); return; }
     try {
-      const result = await apiRequest('/auth/registration/status', { method: 'POST', body: { email: registrationCredentials.email, password: body.password } });
+      const result = await apiRequest('/auth/registration/status', { method: 'POST', body: { email: body.email.trim().toLowerCase(), password: body.password } });
+      registrationCredentials = { email: body.email.trim().toLowerCase() };
       registrationNotice = result.message;
       registrationStatus = result.status;
       registrationEmailVerified = result.emailVerified;
@@ -56,14 +64,33 @@ function bindAuthEvents() {
     } catch (error) { toast(error.message); }
   });
   document.getElementById('resendVerification')?.addEventListener('click', async () => {
-    if (!registrationCredentials) return;
-    try { const response = await apiRequest('/auth/registration/resubmit', { method: 'POST', body: { email: registrationCredentials.email } }); toast(response.message || 'Verification email resent.'); if (response.verificationToken) toast(`Development verification token: ${response.verificationToken}`); }
-    catch (error) { toast(error.message); }
+    // Read the email from the form so the button also works after a page refresh.
+    const emailInput = document.querySelector('#registrationStatusForm input[name="email"]');
+    const email = (emailInput?.value || registrationCredentials?.email || '').trim().toLowerCase();
+    if (!email) { toast('Enter your registered email first.'); return; }
+    try {
+      // Dedicated endpoint for PENDING + unverified accounts (resubmit is for rejected only).
+      const response = await apiRequest('/auth/registration/resend-verification', { method: 'POST', body: { email } });
+      toast(response.message || 'Verification email resent.');
+      if (response.verificationToken) toast(`Development verification token: ${response.verificationToken}`);
+      if (response.emailDelivery && response.emailDelivery !== 'sent') toast(`Email delivery: ${response.emailDelivery}`);
+    } catch (error) { toast(error.message); }
   });
   document.getElementById('resubmitRegistration')?.addEventListener('click', async () => {
-    if (!registrationCredentials) return;
-    try { const response = await apiRequest('/auth/registration/resubmit', { method: 'POST', body: { email: registrationCredentials.email } }); registrationStatus = 'PENDING'; registrationRejectionReason = ''; registrationNotice = response.message; render(); toast(response.message); if (response.verificationToken) toast(`Development verification token: ${response.verificationToken}`); }
+    const emailInput = document.querySelector('#registrationStatusForm input[name="email"]');
+    const email = (emailInput?.value || registrationCredentials?.email || '').trim().toLowerCase();
+    if (!email) { toast('Enter your registered email first.'); return; }
+    try { const response = await apiRequest('/auth/registration/resubmit', { method: 'POST', body: { email } }); registrationStatus = 'PENDING'; registrationRejectionReason = ''; registrationNotice = response.message; render(); toast(response.message); if (response.verificationToken) toast(`Development verification token: ${response.verificationToken}`); }
     catch (error) { toast(error.message); }
+  });
+  document.getElementById('checkRegistrationStatus')?.addEventListener('click', () => {
+    // Standalone entry: reset stale state so the form works with any email.
+    registrationStatus = '';
+    registrationEmailVerified = false;
+    registrationRejectionReason = '';
+    registrationNotice = '';
+    authMode = 'registration-status';
+    render();
   });
   document.getElementById('showAdminRecovery')?.addEventListener('click', () => { authMode = 'admin-recovery'; render(); });
   document.getElementById('adminRecoveryForm')?.addEventListener('submit', async e => {

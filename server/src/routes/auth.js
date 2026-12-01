@@ -23,6 +23,7 @@ const resetConfirmRateLimit = ipRateLimit({ windowMs: 30 * 60 * 1000, max: 10, n
 const verifyEmailRateLimit = ipRateLimit({ windowMs: 60 * 60 * 1000, max: 10, namespace: 'verify-email', message: 'Too many verification attempts. Try again later.' });
 const adminRecoveryRateLimit = ipRateLimit({ windowMs: 60 * 60 * 1000, max: 5, namespace: 'admin-recovery', message: 'Too many recovery attempts. Try again later.' });
 const resubmitRateLimit = ipRateLimit({ windowMs: 60 * 60 * 1000, max: 5, namespace: 'resubmit', message: 'Too many resubmission attempts. Try again later.' });
+const resendVerificationRateLimit = ipRateLimit({ windowMs: 15 * 60 * 1000, max: 5, namespace: 'resend-verify', message: 'Too many verification email requests. Try again later.' });
 const maxFailedLogins = 5;
 const lockDurationMs = 15 * 60 * 1000;
 const genericLoginError = 'Email or password is incorrect, or account access is unavailable.';
@@ -161,7 +162,7 @@ router.post('/verify-email', verifyEmailRateLimit, [body('token').isLength({ min
     await user.update({ emailVerified: true, emailVerifiedAt: new Date(), emailVerificationTokenHash: null, emailVerificationExpiresAt: null });
     await audit({ ...req, user }, 'EMAIL_VERIFIED', 'User', user.id);
     const community = user.communityId ? await Community.findByPk(user.communityId, { attributes: ['name'] }) : null;
-    notifyRegistrationAdmins(community, user).catch(() => {});
+    notifyRegistrationAdmins(community, user).catch(() => { });
     res.json({ message: 'Email verified. Your community committee can now review your registration.', status: user.approvalStatus });
   } catch (err) { next(err); }
 });
@@ -180,6 +181,52 @@ router.post('/registration/resubmit', resubmitRateLimit, [body('email').isEmail(
     const emailNotification = await sendEmail({ to: user.email, subject: 'Verify your Wollo Water email', text: `Hello ${user.fullName},\n\nYour registration was resubmitted. Verify your email before approval:\n${appUrl}/?verify=${verificationToken}\n\nThe link expires in 24 hours.\n\nWollo Water` });
     const response = { message: 'Registration resubmitted. Verify your email, then wait for committee approval.' };
     if (process.env.NODE_ENV !== 'production') response.verificationToken = verificationToken;
+    res.json(response);
+  } catch (err) { next(err); }
+});
+
+// POST /api/auth/registration/resend-verification
+// Sends a new email-verification link to a PENDING, UNVERIFIED account.
+// Distinct from /registration/resubmit, which is only for REJECTED registrations.
+// Accepts the email only; rate limiting (5 per 15 minutes per IP) prevents abuse.
+router.post('/registration/resend-verification', resendVerificationRateLimit, [body('email').isEmail().isLength({ max: 190 }).normalizeEmail()], allowOnly('body', ['email']), validate, async (req, res, next) => {
+  try {
+    const user = await User.findOne({ where: { email: req.body.email } });
+
+    // Do not reveal whether the address exists when the state does not match:
+    // respond with the same generic message so the endpoint cannot be used to
+    // enumerate registered addresses beyond what the registration form already allows.
+    const genericResponse = { message: 'If the account is pending verification, a new verification email has been sent.' };
+    if (!user) return res.json(genericResponse);
+
+    // Only PENDING and unverified accounts may receive a new verification link.
+    if (user.approvalStatus !== 'PENDING' || user.emailVerified) return res.json(genericResponse);
+
+    // Generate a fresh token, store only its hash, and set a new 24-hour expiry.
+    const verificationToken = crypto.randomBytes(32).toString('hex');
+    await user.update({
+      emailVerificationTokenHash: hashToken(verificationToken),
+      emailVerificationExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+    });
+    await audit({ ...req, user }, 'VERIFICATION_EMAIL_RESENT', 'User', user.id);
+
+    const appUrl = (process.env.CLIENT_ORIGIN || 'http://localhost:4000').replace(/\/$/, '');
+    const verifyLink = `${appUrl}/?verify=${verificationToken}`;
+    const emailNotification = (await emailEnabled('emailOnRegistration'))
+      ? await sendEmail({
+        to: user.email,
+        subject: 'Verify your Wollo Water email',
+        text: `Hello ${user.fullName},\n\nHere is a new verification link for your Wollo Water registration:\n\n${verifyLink}\n\nThe link expires in 24 hours. If you did not request this, you can ignore this email.\n\nWollo Water`
+      })
+      : { sent: false, status: 'disabled' };
+
+    if (!emailNotification.sent && emailNotification.status === 'failed') {
+      await alertAdminsEmailFailure('Verification email resend', emailNotification.status, user.email);
+    }
+
+    const response = { message: 'A new verification email has been sent. Check your inbox and follow the link to verify your email.' };
+    if (process.env.NODE_ENV !== 'production') response.verificationToken = verificationToken;
+    if (!emailNotification.sent) response.emailDelivery = emailNotification.status;
     res.json(response);
   } catch (err) { next(err); }
 });
@@ -244,7 +291,7 @@ router.post('/login', loginRateLimit, [body('email').isEmail().isLength({ max: 1
     await Session.destroy({ where: { userId: currentUser.id, expiresAt: { [Op.lt]: new Date() } } });
     const sessionId = await createSession(currentUser.id, req, res);
     setSessionCookies(res, sign(currentUser, sessionId));
-    const userView = await User.findByPk(currentUser.id, { attributes: { exclude: ['passwordHash','recoveryCodes','emailVerificationTokenHash','emailVerificationExpiresAt'] }, include: [{ model: Community, as: 'community', attributes: ['id', 'name'] }] });
+    const userView = await User.findByPk(currentUser.id, { attributes: { exclude: ['passwordHash', 'recoveryCodes', 'emailVerificationTokenHash', 'emailVerificationExpiresAt'] }, include: [{ model: Community, as: 'community', attributes: ['id', 'name'] }] });
     res.json({ user: safeUser(userView) });
   } catch (err) { next(err); }
 });
@@ -326,7 +373,7 @@ router.post('/me/password', authenticate, loginRateLimit, [body('currentPassword
 });
 
 router.get('/me', authenticate, allowOnly('query', []), async (req, res, next) => {
-  try { const user = await User.findByPk(req.user.id, { attributes: { exclude: ['passwordHash','recoveryCodes','emailVerificationTokenHash','emailVerificationExpiresAt'] }, include: [{ model: Community, as: 'community', attributes: ['id', 'name'] }] }); res.json({ user }); }
+  try { const user = await User.findByPk(req.user.id, { attributes: { exclude: ['passwordHash', 'recoveryCodes', 'emailVerificationTokenHash', 'emailVerificationExpiresAt'] }, include: [{ model: Community, as: 'community', attributes: ['id', 'name'] }] }); res.json({ user }); }
   catch (err) { next(err); }
 });
 
@@ -341,7 +388,7 @@ router.get('/users/pending', authenticate, allow('ADMIN', 'COMMITTEE'), allowOnl
       if (!req.user.communityId) return res.status(403).json({ error: 'This account is not assigned to a community.' });
       where.communityId = req.user.communityId;
     }
-    const users = await User.findAll({ where, attributes: { exclude: ['passwordHash','recoveryCodes','emailVerificationTokenHash','emailVerificationExpiresAt'] }, include: [{ model: Community, as: 'community', attributes: ['id', 'name'] }], order: [['createdAt', 'ASC']] });
+    const users = await User.findAll({ where, attributes: { exclude: ['passwordHash', 'recoveryCodes', 'emailVerificationTokenHash', 'emailVerificationExpiresAt'] }, include: [{ model: Community, as: 'community', attributes: ['id', 'name'] }], order: [['createdAt', 'ASC']] });
     res.json({ users });
   } catch (err) { next(err); }
 });
@@ -386,7 +433,7 @@ router.get('/users', authenticate, allow('ADMIN'), [
   try {
     const limit = Number(req.query.limit || 100), offset = Number(req.query.offset || 0);
     const { rows: users, count } = await User.findAndCountAll({
-      attributes: { exclude: ['passwordHash','recoveryCodes','emailVerificationTokenHash','emailVerificationExpiresAt'] },
+      attributes: { exclude: ['passwordHash', 'recoveryCodes', 'emailVerificationTokenHash', 'emailVerificationExpiresAt'] },
       include: [{ model: Community, as: 'community', attributes: ['id', 'name'] }],
       order: [['createdAt', 'DESC']],
       limit, offset
