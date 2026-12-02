@@ -14,6 +14,13 @@ let registrationStatus = '';
 let registrationEmailVerified = false;
 let registrationRejectionReason = '';
 let resetTokenForDev = '';
+// Development-only verification token returned by the backend when the email
+// provider is not configured. Always empty in production (the backend never
+// sends it outside development), so no production guard is needed here.
+let devVerificationToken = '';
+// Email delivery result for the most recent verification email ('sent',
+// 'not_configured', 'disabled', or 'failed'). Displayed on the status page.
+let registrationEmailDelivery = '';
 let analyticsRange = null;
 let tableState = { page: 1, pageSize: 10, sortColumn: null, sortDirection: 'asc' };
 

@@ -11,7 +11,13 @@ function authPage() {
       : registrationStatus === 'REJECTED' ? 'Not approved'
         : registrationStatus === 'PENDING' ? (registrationEmailVerified ? 'Pending approval' : 'Pending — email not verified')
           : 'Check your registration status';
-    return `<section class="auth-card">${branding}<p class="eyebrow">REGISTRATION STATUS</p><h1>${rejected ? 'Registration not approved' : esc(statusBanner)}</h1><p class="auth-copy">${esc(registrationNotice || 'Enter your registered email and password to check the status of your community account.')}</p>${registrationRejectionReason ? `<p class="auth-copy reject-link">Reason: ${esc(registrationRejectionReason)}</p>` : ''}${registrationStatus === 'PENDING' && !registrationEmailVerified ? `<p class="auth-copy">Verify your email before approval. Check your inbox for the verification link, or request a new one below.</p>` : ''}<form id="registrationStatusForm" class="auth-form"><label>Email<input name="email" type="email" required autocomplete="email" placeholder="Enter your registered email" value="${esc(registrationCredentials?.email || '')}"></label><label>Password<input name="password" type="password" required autocomplete="current-password" placeholder="Enter your password to check status"></label><button class="button primary auth-submit" type="submit">Check registration status <span>→</span></button></form>${registrationStatus === 'PENDING' && !registrationEmailVerified ? '<button class="auth-link" id="resendVerification">Resend verification email</button>' : ''}${rejected ? '<button class="auth-link" id="resubmitRegistration">Resubmit registration</button>' : ''}<button class="auth-link" id="backToLogin">Back to sign in</button></section>`;
+    const deliveryLabel = registrationEmailDelivery === 'sent' ? 'Verification email sent.'
+      : registrationEmailDelivery === 'not_configured' ? 'Email provider not configured — use the development button below to verify.'
+        : registrationEmailDelivery === 'disabled' ? 'Verification email disabled by administrator settings — use the development button below to verify.'
+          : registrationEmailDelivery === 'failed' ? 'Email delivery failed — check the server logs, or use the development button below.'
+            : '';
+    const showDevVerify = registrationStatus === 'PENDING' && !registrationEmailVerified && devVerificationToken;
+    return `<section class="auth-card">${branding}<p class="eyebrow">REGISTRATION STATUS</p><h1>${rejected ? 'Registration not approved' : esc(statusBanner)}</h1><p class="auth-copy">${esc(registrationNotice || 'Enter your registered email and password to check the status of your community account.')}</p>${registrationRejectionReason ? `<p class="auth-copy reject-link">Reason: ${esc(registrationRejectionReason)}</p>` : ''}${registrationStatus === 'PENDING' && !registrationEmailVerified ? `<p class="auth-copy">Verify your email before approval. Check your inbox for the verification link, or request a new one below.</p>` : ''}${deliveryLabel && registrationStatus === 'PENDING' && !registrationEmailVerified ? `<p class="auth-copy"><b>Email delivery:</b> ${esc(deliveryLabel)}</p>` : ''}${showDevVerify ? `<div class="dev-verify-box"><p class="auth-copy"><b>Development verification</b> — the email provider is not configured, so a one-time token was generated for local testing.</p><p class="auth-copy" style="word-break:break-all"><code>${esc(devVerificationToken)}</code></p><button class="button primary auth-submit" id="verifyNowDev" type="button">Verify email now <span>→</span></button><p class="auth-copy"><small>This button and the token are only available in development; production sends the link by email only.</small></p></div>` : ''}<form id="registrationStatusForm" class="auth-form"><label>Email<input name="email" type="email" required autocomplete="email" placeholder="Enter your registered email" value="${esc(registrationCredentials?.email || '')}"></label><label>Password<input name="password" type="password" required autocomplete="current-password" placeholder="Enter your password to check status"></label><button class="button primary auth-submit" type="submit">Check registration status <span>→</span></button></form>${registrationStatus === 'PENDING' && !registrationEmailVerified ? '<button class="auth-link" id="resendVerification">Resend verification email</button>' : ''}${rejected ? '<button class="auth-link" id="resubmitRegistration">Resubmit registration</button>' : ''}<button class="auth-link" id="backToLogin">Back to sign in</button></section>`;
   }
   if (authMode === 'admin-recovery') {
     return `<section class="auth-card">${branding}<p class="eyebrow">ADMINISTRATOR RECOVERY</p><h1>Recover administrator access</h1><p class="auth-copy">Use one of your stored recovery codes to regain access. Each code works once. If you have lost all codes, another administrator must reset your account.</p><form id="adminRecoveryForm" class="auth-form"><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Recovery code<input name="recoveryCode" required autocomplete="one-time-code" placeholder="XXXXX-XXXXX"></label><label>New password (12+ characters)<input name="newPassword" type="password" required minlength="12" autocomplete="new-password"></label><button class="button primary auth-submit" type="submit">Recover account <span>→</span></button></form><button class="auth-link" id="backToLogin">Back to sign in</button></section>`;
@@ -45,8 +51,16 @@ function bindAuthEvents() {
       registrationStatus = 'PENDING';
       registrationEmailVerified = false;
       registrationRejectionReason = '';
+      // Development convenience: the backend includes the one-time verification
+      // token (and email delivery result) only when NODE_ENV is not production.
+      // Show both on the status page so local testing can complete the
+      // registration → verification → approval workflow without an email provider.
+      devVerificationToken = response.verificationToken || '';
+      registrationEmailDelivery = response.emailDelivery || '';
       authMode = 'registration-status';
       render();
+      if (devVerificationToken) toast('Development mode: a verification token is shown on this page.');
+      if (registrationEmailDelivery && registrationEmailDelivery !== 'sent') toast(`Email delivery: ${registrationEmailDelivery}`);
     } catch (error) { toast(error.message); }
   });
   document.getElementById('registrationStatusForm')?.addEventListener('submit', async e => {
@@ -63,6 +77,27 @@ function bindAuthEvents() {
       if (result.status === 'APPROVED') { registrationCredentials = null; authMode = 'login'; render(); toast(result.message); } else { render(); }
     } catch (error) { toast(error.message); }
   });
+  document.getElementById('verifyNowDev')?.addEventListener('click', async () => {
+    if (!devVerificationToken) return;
+    const button = document.getElementById('verifyNowDev');
+    if (button) button.disabled = true;
+    try {
+      // Consume the development one-time token directly; same endpoint the email link uses.
+      const response = await apiRequest('/auth/verify-email', { method: 'POST', body: { token: devVerificationToken } });
+      devVerificationToken = '';
+      registrationEmailVerified = true;
+      registrationNotice = response.message || 'Email verified. Your community committee can now review your registration.';
+      render();
+      toast(response.message || 'Email verified.');
+    } catch (error) {
+      // Expired or already-consumed token: fall back to the resend button.
+      devVerificationToken = '';
+      toast(error.message || 'This verification link is invalid or has expired. Request a new one.');
+      render();
+    } finally {
+      if (button) button.disabled = false;
+    }
+  });
   document.getElementById('resendVerification')?.addEventListener('click', async () => {
     // Read the email from the form so the button also works after a page refresh.
     const emailInput = document.querySelector('#registrationStatusForm input[name="email"]');
@@ -71,24 +106,31 @@ function bindAuthEvents() {
     try {
       // Dedicated endpoint for PENDING + unverified accounts (resubmit is for rejected only).
       const response = await apiRequest('/auth/registration/resend-verification', { method: 'POST', body: { email } });
+      // A new token may be returned in development so the verify-now box refreshes.
+      devVerificationToken = response.verificationToken || '';
+      registrationEmailDelivery = response.emailDelivery || '';
+      registrationNotice = response.message || 'Verification email resent.';
+      render();
       toast(response.message || 'Verification email resent.');
-      if (response.verificationToken) toast(`Development verification token: ${response.verificationToken}`);
-      if (response.emailDelivery && response.emailDelivery !== 'sent') toast(`Email delivery: ${response.emailDelivery}`);
+      if (devVerificationToken) toast('Development mode: a new verification token is shown on this page.');
+      if (registrationEmailDelivery && registrationEmailDelivery !== 'sent') toast(`Email delivery: ${registrationEmailDelivery}`);
     } catch (error) { toast(error.message); }
   });
   document.getElementById('resubmitRegistration')?.addEventListener('click', async () => {
     const emailInput = document.querySelector('#registrationStatusForm input[name="email"]');
     const email = (emailInput?.value || registrationCredentials?.email || '').trim().toLowerCase();
     if (!email) { toast('Enter your registered email first.'); return; }
-    try { const response = await apiRequest('/auth/registration/resubmit', { method: 'POST', body: { email } }); registrationStatus = 'PENDING'; registrationRejectionReason = ''; registrationNotice = response.message; render(); toast(response.message); if (response.verificationToken) toast(`Development verification token: ${response.verificationToken}`); }
+    try { const response = await apiRequest('/auth/registration/resubmit', { method: 'POST', body: { email } }); registrationStatus = 'PENDING'; registrationRejectionReason = ''; registrationNotice = response.message; devVerificationToken = response.verificationToken || ''; registrationEmailDelivery = response.emailDelivery || ''; render(); toast(response.message); if (devVerificationToken) toast('Development mode: a new verification token is shown on this page.'); }
     catch (error) { toast(error.message); }
   });
   document.getElementById('checkRegistrationStatus')?.addEventListener('click', () => {
-    // Standalone entry: reset stale state so the form works with any email.
+    // Standalone entry: reset all registration state so the form works with any email.
     registrationStatus = '';
     registrationEmailVerified = false;
     registrationRejectionReason = '';
     registrationNotice = '';
+    devVerificationToken = '';
+    registrationEmailDelivery = '';
     authMode = 'registration-status';
     render();
   });
@@ -101,7 +143,17 @@ function bindAuthEvents() {
   document.getElementById('forgotPassword')?.addEventListener('click', () => { authMode = 'reset-request'; render(); });
   document.getElementById('resetRequestForm')?.addEventListener('submit', async e => { e.preventDefault(); const body = Object.fromEntries(new FormData(e.currentTarget).entries()); try { const response = await apiRequest('/auth/password-reset/request', { method: 'POST', body }); resetTokenForDev = response.resetToken || ''; authMode = 'reset-confirm'; render(); toast(resetTokenForDev ? 'Development reset token created.' : response.message); } catch (error) { toast(error.message); } });
   document.getElementById('resetConfirmForm')?.addEventListener('submit', async e => { e.preventDefault(); const body = Object.fromEntries(new FormData(e.currentTarget).entries()); try { const response = await apiRequest('/auth/password-reset/confirm', { method: 'POST', body }); resetTokenForDev = ''; authMode = 'login'; render(); toast(response.message); } catch (error) { toast(error.message); } });
-  document.getElementById('backToLogin')?.addEventListener('click', () => { authMode = 'login'; registrationCredentials = null; render(); });
+  document.getElementById('backToLogin')?.addEventListener('click', () => {
+    authMode = 'login';
+    registrationCredentials = null;
+    devVerificationToken = '';
+    registrationEmailDelivery = '';
+    registrationStatus = '';
+    registrationEmailVerified = false;
+    registrationRejectionReason = '';
+    registrationNotice = '';
+    render();
+  });
 }
 
 async function purgeApiCaches() {

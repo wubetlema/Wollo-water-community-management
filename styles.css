@@ -3,6 +3,14 @@
 .analytics-chart{width:100%;height:auto;max-height:270px;overflow:visible}.analytics-chart text{font-family:inherit}.toolbar input[type="date"]{border:1px solid #e4ebe6;border-radius:7px;padding:9px;color:#40584b;background:#fff;font:inherit}.analytics-chart rect{transition:opacity .15s}.analytics-chart rect:hover{opacity:.75}
 @media print{.sidebar,.topbar,.footer,.page-heading .heading-actions,.toolbar,#toast,.modal-backdrop{display:none!important}.app-shell,.main-area,.content{display:block!important;width:100%!important;padding:0!important;margin:0!important}.panel,.stat-card{break-inside:avoid;box-shadow:none!important;border:1px solid #ddd!important}.dashboard-grid{grid-template-columns:1fr 1fr!important}.stats-grid{grid-template-columns:repeat(4,1fr)!important}body{background:#fff!important;color:#111!important}}
 
+/* ── Development-only verification box ──────────────────────────────────── */
+/* Visible only in development mode when the backend returns a verification token.
+   The backend never returns the token in production so this box never appears there. */
+.dev-verify-box{background:#fffbe6;border:1px solid #f0d070;border-radius:9px;padding:14px 16px;margin:10px 0 14px}
+.dev-verify-box code{display:block;font-size:11px;font-family:monospace;color:#3a5040;background:#f0f6f2;border-radius:5px;padding:8px 10px;margin:6px 0 10px;overflow-wrap:anywhere}
+.dev-verify-box p{margin:0 0 6px}
+.dev-verify-box small{color:#82908a}
+
 /* ── Loading states ──────────────────────────────────────────────────────── */
 /* Inline loading row used by dom-utils.buildLoadingState() */
 .loading-row{display:flex;align-items:center;gap:10px;padding:24px 12px;color:#74827b;font-size:11px}
