@@ -128,3 +128,72 @@ html[lang="am"] .nav-item,html[lang="am"] .button,html[lang="am"] .field label{l
   .stats-grid{grid-template-columns:repeat(2,1fr)}
   .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 }
+
+/* ── Pagination ──────────────────────────────────────────────────────────── */
+.pagination{display:flex;align-items:center;gap:6px;padding:14px 0 4px;flex-wrap:wrap}
+.pagination .button{min-width:34px;padding:7px 10px;font-size:11px}
+.pagination .button.active{background:var(--green);color:#fff;border-color:var(--green)}
+.pagination-info{margin-left:auto;font-size:11px;color:#8a978f}
+@media(max-width:500px){.pagination{gap:4px}.pagination-info{width:100%;text-align:center;margin:4px 0 0}}
+
+/* ── Offline queue modal improvements ───────────────────────────────────── */
+.offline-actions{display:flex;gap:12px;margin-top:10px;flex-wrap:wrap}
+.offline-actions .text-link{font-size:12px}
+/* "Different account" note in offline review */
+.offline-queue-foreign-note{font-size:12px;color:#8c5e15;margin:4px 0 6px;padding:6px 10px;background:#fff8e6;border-left:3px solid #e9b65e;border-radius:0 5px 5px 0}
+/* Offline queue button in footer — pulse when items need review */
+#offlineQueueBtn{font-size:11px;color:#bb6b25;font-weight:600}
+#offlineQueueBtn.has-conflict{animation:pulse-warn 1.6s ease-in-out infinite}
+@keyframes pulse-warn{0%,100%{opacity:1}50%{opacity:.55}}
+
+/* ── Accessible focus — supplement :focus-visible for older browsers ──── */
+*:focus{outline:none}
+*:focus-visible{outline:3px solid #146b52;outline-offset:3px}
+/* Table row hover — visual cursor cue */
+.data-table tbody tr:hover{background:#f7fbf8}
+/* Sortable table header — pointer cursor + keyboard activation */
+th.sortable{cursor:pointer;user-select:none}
+th.sortable:focus-visible{outline:3px solid #146b52;outline-offset:-2px}
+th.sortable.sorted{color:#176e58}
+
+/* ── Status announcements for screen readers ─────────────────────────────── */
+/* syncLabel is an aria-live region; keep it visually unobtrusive */
+#syncLabel{font-size:10px;color:#8a978f}
+
+/* ── Confirm-destructive visual feedback ─────────────────────────────────── */
+/* Buttons that trigger a destructive action get a subtle red tint on hover
+   so sighted users have an extra cue before the confirmation dialog. */
+[data-action="delete-point"]:hover,
+[data-action="user-active"][data-active="true"]:hover,
+[data-action="complete-schedule"]:hover,
+#offlineDiscardAll:hover{color:#b05252;text-decoration:underline}
+
+/* ── Role-specific nav labels ────────────────────────────────────────────── */
+/* Technician role: greyed-out nav items that are present but hidden via display:none
+   can't receive focus. This rule is a safety net. */
+.nav-item[tabindex="-1"]{display:none!important}
+
+/* ── Form layout consistency ─────────────────────────────────────────────── */
+/* Full-width fields inside auth forms */
+.auth-form .field{grid-column:1/-1}
+/* Consistent gap between field groups in both auth and modal forms */
+.auth-form,.modal-fields{gap:14px}
+/* Consistent required-field asterisk colour */
+.field label span[aria-hidden="true"]{color:#b04040;margin-left:2px;font-size:9px}
+/* Select elements get the same height as text inputs */
+.field select{height:40px}
+/* Textarea minimum height for descriptions */
+.field textarea[name="description"]{min-height:90px}
+
+/* ── Mobile nav overlay ──────────────────────────────────────────────────── */
+/* When the sidebar is open on mobile, dim the content area and trap focus */
+body.sidebar-open .main-area{pointer-events:none}
+body.sidebar-open .sidebar{pointer-events:all}
+
+/* ── Visible focus states for modals ─────────────────────────────────────── */
+/* Ensure the modal close button is always keyboard-reachable */
+.close-modal:focus-visible,
+#cancelModal:focus-visible,
+#submitModal:focus-visible{outline:3px solid #146b52;outline-offset:2px}
+/* Modal dialog itself gets a visible focus ring when focus moves into it */
+.modal:focus-visible{outline:none} /* focus is managed by JS, suppress browser default */

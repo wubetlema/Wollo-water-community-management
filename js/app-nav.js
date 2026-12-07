@@ -6,6 +6,21 @@ function toast(message) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
 }
 
+/**
+ * confirmDestructive — accessible confirmation helper for irreversible actions.
+ *
+ * Returns true if the user confirmed. Uses window.confirm as the primitive so
+ * it works in all browsers without a custom modal; the message string is
+ * composed here so it is consistent and translatable.
+ *
+ * @param {string} actionLabel  What will happen (e.g. "Permanently close this water point")
+ * @param {string} [extraNote]  Optional extra line (e.g. "This cannot be undone.")
+ */
+function confirmDestructive(actionLabel, extraNote = '') {
+  const message = extraNote ? `${actionLabel}\n\n${extraNote}` : actionLabel;
+  return window.confirm(t(message));
+}
+
 function emptyState(title, copy) { return `<div class="empty-state"><div>◌</div><b>${esc(title)}</b><p>${esc(copy)}</p></div>`; }
 
 function pageHead(kicker, title, subtitle, actions = '') { return `<div class="page-heading"><div><p class="eyebrow">${esc(kicker)}</p><h1>${title}</h1><p class="subheading">${esc(subtitle)}</p></div><div class="heading-actions">${actions}</div></div>`; }
@@ -48,18 +63,49 @@ function render() {
     tankers: 'Water tankers',
     settings: 'Settings & governance',
   };
-  document.getElementById('breadcrumb').textContent = breadcrumbs[currentPage] || currentPage;
-  document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.page === currentPage));
+  const pageTitle = breadcrumbs[currentPage] || currentPage;
+  document.getElementById('breadcrumb').textContent = pageTitle;
+  // Update the document title so browser tabs and screen readers reflect the current page.
+  document.title = `${pageTitle} · Wollo Water`;
+
   document.querySelectorAll('.nav-item').forEach(b => {
-    const hidden = (currentUser.role === 'TECHNICIAN' && b.dataset.page === 'schedule') ||
-      (!userCanManage() && b.dataset.page === 'approvals') ||
-      (currentUser.role !== 'ADMIN' && ['audit-dashboard', 'backup'].includes(b.dataset.page)) ||
-      (currentUser.role !== 'ADMIN' && b.dataset.page === 'settings') ||
-      (!userCanManage() && b.dataset.page === 'technician-performance');
-    b.style.display = hidden ? 'none' : '';
+    const isActive = b.dataset.page === currentPage;
+    b.classList.toggle('active', isActive);
+    // aria-current="page" tells screen readers which nav item is active.
+    b.setAttribute('aria-current', isActive ? 'page' : 'false');
   });
+
+  // Role-specific navigation visibility.
+  document.querySelectorAll('.nav-item').forEach(b => {
+    const page = b.dataset.page;
+    const role = currentUser.role;
+    const hidden =
+      (role === 'TECHNICIAN' && page === 'schedule') ||
+      (!userCanManage() && page === 'approvals') ||
+      (role !== 'ADMIN' && ['audit-dashboard', 'backup'].includes(page)) ||
+      (role !== 'ADMIN' && page === 'settings') ||
+      (!userCanManage() && page === 'technician-performance');
+    b.style.display = hidden ? 'none' : '';
+    // Keep hidden items out of the tab order.
+    if (hidden) b.setAttribute('tabindex', '-1'); else b.removeAttribute('tabindex');
+  });
+
   bindPageEvents();
-  content.querySelectorAll('table').forEach((table, index) => { if (!table.querySelector('caption')) { const caption = document.createElement('caption'); caption.className = 'sr-only'; caption.textContent = `${t('Data table')} ${index + 1}`; table.prepend(caption); } });
+  content.querySelectorAll('table').forEach((table, index) => {
+    if (!table.querySelector('caption')) {
+      const caption = document.createElement('caption');
+      caption.className = 'sr-only';
+      caption.textContent = `${t('Data table')} ${index + 1}`;
+      table.prepend(caption);
+    }
+    // Ensure every <th> has an explicit scope attribute.
+    table.querySelectorAll('th:not([scope])').forEach(th => th.setAttribute('scope', 'col'));
+  });
+  // Wrap every unlabelled <input> and <select> in forms to ensure accessible labels.
+  content.querySelectorAll('input:not([aria-label]):not([aria-labelledby]), select:not([aria-label]):not([aria-labelledby])').forEach(el => {
+    const label = el.closest('label') || content.querySelector(`label[for="${el.id}"]`);
+    if (!label && el.placeholder) el.setAttribute('aria-label', el.placeholder);
+  });
   translateDom(content);
   translateDom(document.querySelector('.sidebar'));
   translateDom(document.querySelector('.topbar'));
@@ -179,8 +225,11 @@ function bindPageEvents() {
   document.querySelectorAll('[data-action="delete-point"]').forEach(b => b.addEventListener('click', async () => {
     const point = data.points.find(p => p.id === Number(b.dataset.id));
     if (!point) return;
-    if (!confirm(t('Permanently close this water point? This cannot be undone. The water point and its history will remain in the database.'))) return;
-    const reason = window.prompt(t('Provide a reason for permanently closing this water point (required):'));
+    if (!confirmDestructive(
+      `Permanently close "${point.name}"?`,
+      'The water point and all its history will remain in the database. This status cannot be reversed from the application.'
+    )) return;
+    const reason = window.prompt(t('Reason for permanently closing this water point (required):'));
     if (!reason || !reason.trim()) { toast(t('A reason is required to permanently close a water point.')); return; }
     try {
       await apiRequest(`/water-points/${b.dataset.id}`, { method: 'PATCH', body: { status: 'PERMANENTLY_CLOSED', statusReason: reason.trim() } });
@@ -190,7 +239,12 @@ function bindPageEvents() {
   document.querySelectorAll('[data-action="edit-schedule"]').forEach(b => b.addEventListener('click', () => addSchedule(data.schedules.find(s => s.id === Number(b.dataset.id)))));
   document.querySelectorAll('[data-action="start-schedule"]').forEach(b => b.addEventListener('click', async () => { try { await apiRequest(`/schedules/${b.dataset.id}/start`, { method: 'POST', body: {} }); await refreshData(); render(); toast('Distribution started.'); } catch (e) { toast(e.message); } }));
   document.querySelectorAll('[data-action="record-distribution"]').forEach(b => b.addEventListener('click', () => recordDistribution(data.schedules.find(s => s.id === Number(b.dataset.id)))));
-  document.querySelectorAll('[data-action="complete-schedule"]').forEach(b => b.addEventListener('click', async () => { if (!confirm(t('Complete this distribution?'))) return; try { await apiRequest(`/schedules/${b.dataset.id}/complete`, { method: 'POST', body: {} }); await refreshData(); render(); toast('Distribution completed.'); } catch (e) { toast(e.message); } }));
+  document.querySelectorAll('[data-action="complete-schedule"]').forEach(b => b.addEventListener('click', async () => {
+    const s = data.schedules.find(x => x.id === Number(b.dataset.id));
+    const label = s ? `Complete distribution for "${s.group}"?` : 'Complete this distribution?';
+    if (!confirmDestructive(label, 'You cannot add more delivery records after completing.')) return;
+    try { await apiRequest(`/schedules/${b.dataset.id}/complete`, { method: 'POST', body: {} }); await refreshData(); render(); toast('Distribution completed.'); } catch (e) { toast(e.message); }
+  }));
   document.querySelectorAll('[data-action="distribution-history"]').forEach(b => b.addEventListener('click', () => showDistributionHistory(data.schedules.find(s => s.id === Number(b.dataset.id)))));
   document.getElementById('distributionStats')?.addEventListener('click', showDistributionStats);
   document.querySelectorAll('[data-action="edit-announcement"]').forEach(b => b.addEventListener('click', () => addAnnouncement(data.announcements.find(a => a.id === Number(b.dataset.id)))));
@@ -203,7 +257,16 @@ function bindPageEvents() {
   document.querySelectorAll('[data-action="approve-user"], [data-action="reject-user"]').forEach(b => b.addEventListener('click', async () => { const approvalStatus = b.dataset.action === 'approve-user' ? 'APPROVED' : 'REJECTED'; const rejectionReason = approvalStatus === 'REJECTED' ? (window.prompt(t('Optional rejection explanation for the applicant:')) || '') : undefined; try { const result = await apiRequest(`/auth/users/${b.dataset.id}/approval`, { method: 'PATCH', body: { approvalStatus, ...(rejectionReason ? { rejectionReason } : {}) } }); await refreshData(); render(); const emailMessage = result.emailNotification === 'sent' ? ' Email sent.' : result.emailNotification === 'not_configured' ? ' Email not sent: configure email settings in server/.env.' : ' Email delivery failed; check the server logs and contact the applicant directly.'; toast(`Registration ${approvalStatus.toLowerCase()}.${emailMessage}`); } catch (e) { toast(e.message); } }));
   document.querySelectorAll('[data-action="user-role"]').forEach(b => b.addEventListener('click', () => changeUserRole(data.users.find(u => u.id === Number(b.dataset.id)))));
   document.querySelectorAll('[data-action="user-activity"]').forEach(b => b.addEventListener('click', () => showUserActivity(data.users.find(u => u.id === Number(b.dataset.id)))));
-  document.querySelectorAll('[data-action="user-active"]').forEach(b => b.addEventListener('click', async () => { const active = b.dataset.active !== 'true'; if (!active && !confirm(t('Deactivate this account? The user will lose access until reactivated.'))) return; try { await apiRequest(`/auth/users/${b.dataset.id}/active`, { method: 'PATCH', body: { active } }); await refreshData(); render(); toast(active ? 'Account activated.' : 'Account deactivated.'); } catch (e) { toast(e.message) } }));
+  document.querySelectorAll('[data-action="user-active"]').forEach(b => b.addEventListener('click', async () => {
+    const active = b.dataset.active !== 'true';
+    const user = data.users.find(u => u.id === Number(b.dataset.id));
+    const name = user?.fullName || 'this account';
+    if (!active && !confirmDestructive(
+      `Deactivate ${name}?`,
+      'The user will immediately lose access to all community records until reactivated.'
+    )) return;
+    try { await apiRequest(`/auth/users/${b.dataset.id}/active`, { method: 'PATCH', body: { active } }); await refreshData(); render(); toast(active ? 'Account activated.' : 'Account deactivated.'); } catch (e) { toast(e.message); }
+  }));
   document.querySelectorAll('[data-action="revoke-sessions"]').forEach(b => b.addEventListener('click', async () => { try { await apiRequest(`/auth/users/${b.dataset.id}/revoke-sessions`, { method: 'POST', body: {} }); await refreshData(); render(); toast('All sessions for this account have been revoked.'); } catch (e) { toast(e.message); } }));
   document.querySelectorAll('[data-action="assign-maintenance"]').forEach(b => b.addEventListener('click', () => assignMaintenance(data.maintenance.find(m => m.id === Number(b.dataset.id)))));
   document.querySelectorAll('[data-action="review-feedback"]').forEach(b => b.addEventListener('click', () => reviewFeedback((data.feedback || []).find(f => f.id === Number(b.dataset.id)))));
