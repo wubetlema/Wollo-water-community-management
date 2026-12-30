@@ -186,6 +186,11 @@ th.sortable.sorted{color:#176e58}
 .field textarea[name="description"]{min-height:90px}
 
 /* ── Mobile nav overlay ──────────────────────────────────────────────────── */
+@media(max-width:800px){
+  .sidebar{transition-property:left}
+  .nav-item{transition-property:background-color,color,transform}
+  .sidebar:not(.open){visibility:hidden}
+}
 /* When the sidebar is open on mobile, dim the content area and trap focus */
 body.sidebar-open .main-area{pointer-events:none}
 body.sidebar-open .sidebar{pointer-events:all}
